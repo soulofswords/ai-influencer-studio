@@ -439,7 +439,17 @@ async function produceImage(args,sequence=null){
   try {
     const cfg=getConfig(), c=cfg.character||{}
     fs.mkdirSync(drafts,{recursive:true})
-    if(args.engine==='h3')return await require('./h3').render(cfg.comfyuiUrl||'http://127.0.0.1:8188',args.productPath,args.product,drafts,report)
+    if(args.engine==='h3reel')return await affiliateReel(args,report)
+    if(args.engine==='h3'){
+      const r=await require('./h3').render(cfg.comfyuiUrl||'http://127.0.0.1:8188',args.productPath,args.product,drafts,report)
+      // consistent character voiceover (edge-tts free by default; ElevenLabs if configured)
+      try{
+        const voiced=await voiceEngine.muxVoiceover(cfg,{text:args.product||'',language:(cfg.voice&&cfg.voice.language)||'English',videoFile:r.file,out:r.file.replace(/\.mp4$/i,'')+'_voiced.mp4'})
+        fs.renameSync(voiced,r.file)
+        r.voiceover='added · '+((cfg.voice&&cfg.voice.provider)==='elevenlabs'?'ElevenLabs':'edge-tts')+' · '+((cfg.voice&&cfg.voice.ids&&cfg.voice.ids[(cfg.voice&&cfg.voice.language)||'English'])||'default voice')
+      }catch(ve){r.voiceover='skipped ('+String(ve.message||ve).slice(0,80)+')'}
+      return r
+    }
     if(args.engine==='veo'){
       const video=await prod.veo(cfg.geminiKey,args.productPath,args.product)
       if(video.toString('ascii',4,8)!=='ftyp') throw Error('Invalid video response')
@@ -880,6 +890,46 @@ ipcMain.handle('remix:run', async (e, { shots, refVideo } = {}) => {
 
 /* ---------------- voice: ElevenLabs consistent voice (EN / Hinglish / Hindi) ---------------- */
 const voiceEngine = require('./voice');
+
+// 30-second affiliate reel: N clips of H3 video, each extended to clipSeconds, joined,
+// then one edge-tts voiceover across the whole reel.
+async function affiliateReel(args, report) {
+  const cfg = getConfig();
+  const clips = Math.max(1, Math.min(5, args.clips || 3));
+  const clipSeconds = Math.max(3, Math.min(15, args.clipSeconds || 10));
+  const base = cfg.comfyuiUrl || 'http://127.0.0.1:8188';
+  if (!args.productPath || !fs.existsSync(args.productPath)) throw Error('Attach the finished still as the first frame.');
+  const work = path.join(drafts, 'AffiliateReel_' + Date.now());
+  fs.mkdirSync(work, { recursive: true });
+  const h3 = require('./h3');
+  const parts = [];
+  for (let i = 1; i <= clips; i++) {
+    report(`Affiliate reel: generating clip ${i}/${clips} (H3, a few minutes)…`);
+    const r = await h3.render(base, args.productPath, (args.product || '') + (i > 1 ? ` — take ${i}, slightly different angle and pacing` : ''), work, report);
+    parts.push(r.file);
+  }
+  report(`Extending each clip to ${clipSeconds}s and joining…`);
+  const runCmd = require('node:util').promisify(require('node:child_process').execFile);
+  const ext = [];
+  const factor = (clipSeconds / 5.166667).toFixed(4);
+  for (let i = 0; i < parts.length; i++) {
+    const out = path.join(work, `ext_${String(i + 1).padStart(2, '0')}.mp4`);
+    await runCmd('ffmpeg', ['-y', '-loglevel', 'error', '-i', parts[i], '-vf', `setpts=PTS*${factor}`, '-an', '-c:v', 'libx264', '-preset', 'fast', '-crf', '19', '-r', '25', '-pix_fmt', 'yuv420p', out], { windowsHide: true, maxBuffer: 8 * 1024 * 1024 });
+    ext.push(out);
+  }
+  const list = path.join(work, 'concat.txt');
+  fs.writeFileSync(list, ext.map((f) => `file '${f.replace(/\\/g, '/').replace(/'/g, '')}'`).join('\n'));
+  const joined = path.join(work, 'joined.mp4');
+  await runCmd('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', joined], { windowsHide: true });
+  let final = joined;
+  try {
+    final = await voiceEngine.muxVoiceover(cfg, { text: args.product || '', language: (cfg.voice && cfg.voice.language) || 'English', videoFile: joined, out: path.join(work, 'final.mp4') });
+  } catch (ve) { report('Voiceover skipped: ' + ve.message); }
+  if (args.outfitPath) { try { shared.mark(cfg, args.outfitPath); } catch { /* already ticked */ } }
+  const dest = path.join(drafts, path.basename(final));
+  fs.renameSync(final, dest);
+  return { ok: true, file: dest, clips, clipSeconds };
+}
 ipcMain.handle('voice:speak', async (e, { text, language } = {}) => {
   try {
     const cfg = getConfig();

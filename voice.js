@@ -53,4 +53,13 @@ async function speak(cfg, { text, language = 'English', out }) {
   return speakEdge(cfg, { text, language, out });
 }
 
-module.exports = { speak, EDGE_DEFAULTS };
+// generate voiceover audio, then mux it into a silent video (H3 output)
+async function muxVoiceover(cfg, { text, language = 'English', videoFile, out }) {
+  const tmp = out.replace(/\.(mp4|webm|mov)$/i, '') + '_vo.mp3';
+  await speak(cfg, { text, language, out: tmp });
+  await run('ffmpeg', ['-y', '-loglevel', 'error', '-i', videoFile, '-i', tmp, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-shortest', out], { windowsHide: true });
+  fs.unlinkSync(tmp);
+  return out;
+}
+
+module.exports = { speak, muxVoiceover, EDGE_DEFAULTS };

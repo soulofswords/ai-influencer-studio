@@ -708,6 +708,7 @@ async function generate(){
     return addMsg('assistant','Gemini web is open. Create your image there and drop it here for Check outfit. Direct API generation requires a key.')
   }
   if(engine==='h3'&&pendingFiles.length!==1)return toast('Attach one finished still for H3.','err')
+  if(engine==='h3reel'&&pendingFiles.length!==1)return toast('Attach one finished still — it becomes the first frame of every 10s clip.','err')
   if(engine==='flow'){
     await navigator.clipboard.writeText('Vertical 1080 × 1920 product film, 8 seconds. Preserve the reference person and packaging. Show the product clearly in use. '+product)
     await studio.goto('flow')
@@ -719,6 +720,7 @@ async function generate(){
     if(engine==='flux'&&productPath)throw Error('Use the affiliate workflow to include your attached product, or remove it for character only.')
     if(engine==='affiliate'&&pendingFiles.filter(f=>f.mime.startsWith('image/')).length!==1)throw Error('Attach one product reference.')
     const args={engine,product,productPath,outfitPath:currentOutfit?.path,roomPath:currentRoom?.path}
+    if(engine==='h3reel'){args.clips=3;args.clipSeconds=10}
     const result=engine==='custom'?await studio.comfyGenerate({...args,prompt:product}):await studio.produce(args)
     if(!result.ok) throw Error(result.error)
     const file=result.file||result.files[0]
