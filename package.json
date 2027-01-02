@@ -1,0 +1,15 @@
+{
+  "name": "ai-influencer-studio",
+  "version": "1.0.0",
+  "description": "Embedded browser + AI chat studio for the AI influencer workflow",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^33.0.0"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

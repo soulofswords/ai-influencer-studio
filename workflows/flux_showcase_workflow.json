@@ -1,0 +1,12 @@
+{
+  "26": { "class_type": "UNETLoader", "inputs": { "unet_name": "flux1-dev.safetensors", "weight_dtype": "default" } },
+  "27": { "class_type": "DualCLIPLoader", "inputs": { "clip_name1": "clip_l.safetensors", "clip_name2": "t5xxl_fp16.safetensors", "type": "flux" } },
+  "28": { "class_type": "VAELoader", "inputs": { "vae_name": "ae.safetensors" } },
+  "29": { "class_type": "CLIPTextEncode", "inputs": { "text": "%%PROMPT%%", "clip": ["27", 0] } },
+  "30": { "class_type": "CLIPTextEncode", "inputs": { "text": "", "clip": ["27", 0] } },
+  "31": { "class_type": "EmptyLatentImage", "inputs": { "width": 832, "height": 1216, "batch_size": 1 } },
+  "32": { "class_type": "FluxGuidance", "inputs": { "guidance": 3.5, "conditioning": ["29", 0] } },
+  "33": { "class_type": "KSampler", "inputs": { "seed": %%SEED%%, "steps": 28, "cfg": 1, "sampler_name": "euler", "scheduler": "simple", "denoise": 1, "model": ["26", 0], "positive": ["32", 0], "negative": ["30", 0], "latent_image": ["31", 0] } },
+  "34": { "class_type": "VAEDecode", "inputs": { "samples": ["33", 0], "vae": ["28", 0] } },
+  "35": { "class_type": "SaveImage", "inputs": { "filename_prefix": "influencer_flux", "images": ["34", 0] } }
+}

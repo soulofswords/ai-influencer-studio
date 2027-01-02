@@ -1,0 +1,21 @@
+node_modules/
+dist/
+*.log
+
+# NEVER commit influencer content or personal media
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.gif
+*.mp4
+*.mov
+*.webm
+*.mp3
+*.wav
+*.m4a
+assets/
+
+__pycache__/
+tools/rclone/
+!vendor/gemini/bg_*.png

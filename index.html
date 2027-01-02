@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data:; media-src 'self' file:;">
+  <title>Naira Studio</title>
+  <style>
+    :root {
+      --bg: #101014; --bg2: #17171d; --bg3: #1f1f27;
+      --border: #2a2a35; --text: #e8e8ee; --muted: #9a9aa8;
+      --accent: #7c5cff; --accent2: #b47cff; --ok: #3ecf8e; --err: #ff6b6b;
+      --radius: 12px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+    /* ---------- top bar ---------- */
+    #topbar { min-height: 46px; flex-wrap: wrap; background: var(--bg2); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; padding: 0 12px; -webkit-app-region: drag; }
+    #topbar button, #topbar input { -webkit-app-region: no-drag; }
+    .logo { font-weight: 700; font-size: 13px; background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; margin-right: 6px; white-space: nowrap; }
+    .navbtn { background: var(--bg3); border: 1px solid var(--border); color: var(--text); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+    .navbtn:hover { background: #2a2a36; }
+    .quick { background: var(--bg3); border: 1px solid var(--border); color: var(--text); height: 26px; padding: 0 9px; border-radius: 15px; cursor: pointer; font-size: 11px; }
+    .quick:hover, .quick.active { background: var(--accent); border-color: var(--accent); }
+    .topsep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; -webkit-app-region: no-drag; }
+    #urlbar { flex: 1; min-width: 160px; height: 30px; background: var(--bg3); border: 1px solid var(--border); border-radius: 15px; color: var(--text); padding: 0 14px; font-size: 12px; outline: none; }
+    #settingsBtn { margin-left: auto; }
+
+    /* ---------- main split ---------- */
+    #main { flex: 1; display: flex; min-height: 0; }
+    #browserArea { flex: 1; position: relative; background: #000; }
+    #browserArea::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
+
+    /* ---------- chat panel ---------- */
+    #chatPanel { width: 430px; min-width: 430px; background: var(--bg2); border-left: 1px solid var(--border); display: flex; flex-direction: column; position: relative; }
+    #chatHeader { padding: 12px 16px 8px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    #chatHeader .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+    #messages { flex: 1; overflow-y: auto; padding: 8px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+    #messages::-webkit-scrollbar { width: 6px; }
+    #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .msg { max-width: 92%; padding: 10px 13px; border-radius: var(--radius); font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+    .msg.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+    .msg.assistant { align-self: flex-start; background: var(--bg3); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .msg.assistant.error { border-color: var(--err); }
+    .msg .md-h { font-weight: 700; margin-top: 8px; color: var(--accent2); }
+    .msg-actions { align-self: flex-start; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+/* Platform buttons */
+.actbtn.platform { min-width: 68px; justify-content: center; }
+.actbtn.platform::before { content: attr(data-platform); font-size: 10px; margin-right: 4px; opacity: .8; }
+.actbtn.platform.fb { background: #1877f2; border-color: #1877f2; }
+.actbtn.platform.ig { background: linear-gradient(45deg, #405de6, #5851db, #833ab4, #c13584, #e1306c, #fd1d1d); border: none; }
+.actbtn.platform.th { background: #ff4e50; border-color: #ff4e50; }
+.actbtn.platform.x { background: #000; border-color: #000; }
+.actbtn.platform.sc { background: #ff0000; border-color: #ff0000; }
+
+.actbtn.platform:hover { opacity: .9; transform: translateY(-1px); }
+    .actbtn { background: var(--bg3); border: 1px solid var(--border); color: var(--text); font-size: 11px; padding: 6px 10px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 5px; }
+    .actbtn:hover { border-color: var(--accent); color: var(--accent2); }
+    .actbtn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .actbtn.primary:hover { background: #6a4be0; color: #fff; }
+
+    /* file chips */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 5px 9px; font-size: 11px; display: flex; align-items: center; gap: 6px; max-width: 100%; }
+    .chip img { width: 26px; height: 26px; object-fit: cover; border-radius: 5px; }
+    .chip .vidicon { width: 26px; height: 26px; border-radius: 5px; background: #2a2a3a; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+    .chip .x { cursor: pointer; color: var(--muted); margin-left: 2px; }
+    .chip .x:hover { color: var(--err); }
+    .chip span.name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+
+    /* composer */
+    #composer { padding: 10px 14px 14px; display: flex; flex-direction: column; gap: 8px; background: var(--bg2); }
+    #inputRow { display: flex; gap: 8px; align-items: flex-end; }
+    #chatInput { flex: 1; background: var(--bg3); border: 1px solid var(--border); border-radius: 12px; color: var(--text); padding: 10px 12px; font-size: 13px; resize: none; outline: none; max-height: 120px; font-family: inherit; }
+    #chatInput:focus { border-color: var(--accent); }
+    #sendBtn { width: 40px; height: 40px; border-radius: 12px; background: var(--accent); border: none; color: #fff; font-size: 16px; cursor: pointer; flex-shrink: 0; }
+    #sendBtn:disabled { opacity: .5; cursor: default; }
+    #attachBtn { width: 40px; height: 40px; border-radius: 12px; background: var(--bg3); border: 1px solid var(--border); color: var(--text); font-size: 16px; cursor: pointer; flex-shrink: 0; }
+    #attachBtn:hover { border-color: var(--accent); }
+
+    /* drag overlay */
+    #dropOverlay { position: absolute; inset: 0; background: rgba(124,92,255,.18); border: 2px dashed var(--accent); border-radius: 16px; margin: 10px; display: none; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; z-index: 50; pointer-events: none; }
+
+    /* settings modal — confined to the chat panel so the browser view never covers it */
+    #settingsModal { position: absolute; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 100; }
+    #settingsModal .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 24px; width: 92%; max-width: 400px; }
+    #settingsModal h2 { font-size: 16px; margin-bottom: 16px; }
+    #settingsModal label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
+    #settingsModal input { width: 100%; height: 34px; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 0 10px; font-size: 12px; outline: none; }
+    #settingsModal input[type="checkbox"] { width: auto; height: auto; padding: 0; accent-color: var(--accent); }
+    #settingsModal input[type="time"] { width: 120px; }
+    #settingsModal select { width: 100%; height: 34px; background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 0 8px; font-size: 12px; outline: none; }
+    #settingsModal .hint { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+    #settingsModal .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; }
+
+    /* toast — inside the chat panel so the browser view never hides it */
+    #toast { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--bg3); border: 1px solid var(--border); padding: 10px 18px; border-radius: 10px; font-size: 12px; display: none; z-index: 200; max-width: 90%; }
+
+    /* mode tabs */
+    #modeTabs { display: flex; gap: 6px; }
+    .tab { background: var(--bg3); border: 1px solid var(--border); color: var(--muted); height: 26px; padding: 0 12px; border-radius: 13px; cursor: pointer; font-size: 12px; }
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* analytics tab */
+    #analyticsPanel { flex: 1; overflow-y: auto; padding: 12px 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+    #analyticsPanel::-webkit-scrollbar { width: 6px; }
+    #analyticsPanel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    .anGrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .anCard { background: var(--bg3); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .anCard .anVal { font-size: 20px; font-weight: 700; color: var(--text); line-height: 1.2; }
+    .anCard .anLbl { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-top: 2px; }
+    .anCard .anSub { font-size: 10px; color: var(--muted); margin-top: 3px; }
+    .anSection { background: var(--bg3); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .anSection h3 { font-size: 12px; margin-bottom: 8px; color: var(--text); }
+    .anBarRow { display: flex; align-items: center; gap: 8px; font-size: 11px; margin-bottom: 6px; }
+    .anBarRow .anName { width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+    .anBar { flex: 1; height: 8px; border-radius: 4px; background: var(--bg2); overflow: hidden; }
+    .anBar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+    .anBarRow .anCount { width: 64px; text-align: right; color: var(--muted); white-space: nowrap; }
+    .anList { font-size: 11px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+    .anList div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .anNote { font-size: 11px; color: var(--muted); line-height: 1.5; }
+    .anNote b { color: var(--text); }
+    #anRefresh { align-self: flex-start; }
+
+    /* outfit bar */
+    #outfitBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 14px; background: var(--bg2); border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+    #outfitBar .actbtn { padding: 4px 7px; font-size: 11px; }
+    #outfitThumb { width: 30px; height: 30px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+    #outfitLabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; min-width: 0; }
+    #roomLabel { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #videoGenBtn { width: 40px; height: 40px; border-radius: 12px; background: #2a2a3a; border: 1px solid var(--accent); color: var(--accent2); font-size: 16px; cursor: pointer; flex-shrink: 0; }
+    #videoGenBtn:hover { background: var(--accent); color: #fff; }
+    .btnrow { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
+    .btnrow span { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; max-width: 230px; white-space: nowrap; }
+
+    /* picker modal */
+    #pickerModal { position: absolute; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 120; }
+    #pickerModal .pickerCard { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 16px; width: 94%; height: 80%; display: flex; flex-direction: column; }
+    #pickerModal h2 { font-size: 14px; margin-bottom: 10px; }
+    #pickerGrid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-content: start; }
+    #pickerGrid::-webkit-scrollbar { width: 6px; }
+    #pickerGrid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    .pickItem { position: relative; border-radius: 10px; overflow: hidden; cursor: pointer; border: 2px solid var(--border); aspect-ratio: 3/4; content-visibility: auto; contain-intrinsic-size: auto 140px; }
+    .pickItem img { width: 100%; height: 100%; object-fit: cover; }
+    .pickItem .num { position: absolute; top: 4px; left: 4px; background: rgba(0,0,0,.65); font-size: 10px; padding: 2px 6px; border-radius: 6px; }
+    .pickItem .tick { position: absolute; top: 4px; right: 4px; background: rgba(0,0,0,.65); font-size: 12px; padding: 2px 6px; border-radius: 6px; color: var(--ok); }
+    .pickItem.used { opacity: .35; border-color: #333; }
+    .pickItem:hover { border-color: var(--accent); }
+    #imgGenBtn { width: 40px; height: 40px; border-radius: 12px; background: #2a2a3a; border: 1px solid var(--ok); color: var(--ok); font-size: 16px; cursor: pointer; flex-shrink: 0; }
+    #imgGenBtn:hover { background: var(--ok); color: #fff; }
+    #promptBtn { width: 40px; height: 40px; border-radius: 12px; background: #2a2a3a; border: 1px solid var(--accent); color: var(--accent2); font-size: 16px; cursor: pointer; flex-shrink: 0; }
+    #promptBtn:hover { background: var(--accent); color: #fff; }
+    #toast.ok { border-color: var(--ok); }
+    #toast.err { border-color: var(--err); }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--accent); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #settingsModal .card {max-height:96%;overflow:auto}
+    #settingsModal .row {flex-wrap:wrap}
+    #tools {display:flex;gap:6px;padding:10px 12px;align-items:center;flex-wrap:wrap}
+    #tools select,#searchLooks {background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:6px}
+    #searchLooks {margin-bottom:10px}
+    #pickerModal .row {display:flex;gap:8px;padding-top:10px}
+    #library {font-size:12px;color:var(--muted);padding:0 14px 10px;border-bottom:1px solid var(--border)}
+    .draft {width:65%;border-radius:12px;display:block;margin:8px auto}
+    #job:not(:empty){padding:8px 14px;color:#a7edcd;background:#16241e;font-size:12px;overflow-wrap:anywhere}
+    #tools select{max-width:224px}
+    #chatInput{min-height:56px;min-width:0}
+    #tools {gap:8px}
+    #tools select option{background:#1f1f27;color:white}
+    #outfitThumb {cursor:pointer}
+    #outfitLabel{max-width:145px;white-space:normal}
+    #pickerGrid{min-height:0}
+    #messages>*{flex-shrink:0}
+    .lookResults{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+    .lookResults button{white-space:normal;padding:6px;height:auto;line-height:1.4}
+    .lookResults img{width:100%;height:115px;object-fit:contain}
+    .lookResults button:disabled{color:#ffba94}
+  </style>
+</head>
+<body>
+  <div id="topbar">
+    <span class="logo">Naira Studio</span>
+    <button class="navbtn" id="backBtn" title="Back">‹</button>
+    <button class="navbtn" id="fwdBtn" title="Forward">›</button>
+    <button class="navbtn" id="reloadBtn" title="Reload">⟳</button>
+    <button class="quick" data-key="tests">Tests</button>
+    <button class="quick" data-key="drive">Drive</button>
+    <button class="quick active"  data-key="gemini">Gemini</button>
+    <button class="quick" data-key="flow">Google Flow</button>
+    <button class="quick" data-key="aistudio">AI Studio</button>
+    <button class="quick" title="Start or open ComfyUI · NVIDIA fast FP16 accumulation" data-key="comfyui">ComfyUI</button>
+    <span class="topsep"></span>
+    <button class="quick" data-key="instagram">IG</button>
+    <button class="quick" data-key="facebook">FB</button>
+    <button class="quick" data-key="threads">Threads</button>
+    <button class="quick" data-key="x">X</button>
+    <button class="quick" data-key="snapchat">Snap</button>
+    <input id="urlbar" placeholder="Enter URL…" spellcheck="false">
+    <button class="navbtn" id="settingsBtn" title="Settings">⚙</button>
+  </div>
+
+  <div id="main">
+    <div id="browserArea"></div>
+
+    <div id="chatPanel">
+      <div id="chatHeader">
+        <span class="dot"></span>
+        <div id="modeTabs">
+          <button id="tabImage" class="tab active">📷 Image</button>
+          <button id="tabVideo" class="tab">🎬 Video</button>
+          <button id="tabAnalytics" class="tab">📊 Analytics</button>
+        </div>
+      </div>
+      <div id="tools">
+        <select id="engine" aria-label="Image engine"><option value="gemini">Gemini · everyday</option><option value="flux">ComfyUI · character + outfit</option><option value="affiliate">ComfyUI · affiliate product</option></select>
+        <select id="motion" aria-label="Video engine"><option value="h3">H3 + RelayVSR · 1080p</option><option value="flow">Google Flow ↗</option><option value="veo">Veo · paid API</option><option value="custom">ComfyUI video</option></select>
+        <button class="actbtn" id="checkLook">Check outfit</button><button class="actbtn" id="drafts">Drafts</button><button class="actbtn" id="daily">Prepare post + Story</button><button class="actbtn" id="approvePost" title="Post the latest Ready pack to all platforms like a human (1 per day)">🚀 Approve &amp; Post</button><button class="actbtn" id="showcaseBtn" title="Pick a product folder → multi-shot showcase storyboard (box, contents, steps, before/after, CTA)">🛍 Showcase</button><button class="actbtn" id="remixBtn" title="Analyze a reference reel and script your own version">🎞 Remix</button>
+      </div>
+      <label style="font-size:12px;padding:0 14px 8px;color:#d5cafa"><input type="checkbox" id="logoFilter" checked> Clean visible Gemini / Veo logo when preparing media</label>
+      <div id="library"></div><div id="job" role="status"></div>
+      <div style="display:flex;align-items:center;gap:6px;padding:6px 12px">
+        <button class="actbtn" id="connectDrive">Connect Drive</button>
+        <button class="actbtn" id="syncDrive">Sync now</button>
+        <button class="actbtn" id="pauseDrive">Pause sync</button>
+      </div>
+      <div id="messages"></div>
+      <div id="analyticsPanel" style="display:none"></div>
+      <div id="outfitBar">
+        <img id="outfitThumb" alt="" style="display:none">
+        <span id="outfitLabel">No outfit — hit 🎲 or Browse</span>
+        <span style="flex:1"></span>
+        <span id="roomLabel" style="cursor:pointer" title="Click for room options">🏠 No room</span>
+        <button class="actbtn" id="outfitBrowseBtn" title="Browse outfits & pick one manually">📂</button>
+        <button class="actbtn" id="outfitBtn" title="Preview a random unused outfit matching your prompt">🎲</button>
+        <button class="actbtn" id="outfitReset" title="Reset: clear all ticks">↺</button>
+      </div>
+      <div id="composer">
+        <div class="chips" id="chips"></div>
+        <div id="inputRow">
+          <button id="attachBtn" title="Attach files">＋</button>
+          <textarea id="chatInput" rows="1" placeholder="Ask anything, or drag files here…"></textarea>
+          <button id="promptBtn" style="display:flex" title="Give an idea → get detailed image + video prompts">🎯</button>
+          <button id="imgGenBtn" style="display:flex" title="Generate image with selected engine">✨</button>
+          <button id="videoGenBtn" style="display:none" title="Start selected video workflow">🎬</button>
+          <button id="sendBtn" title="Send">➤</button>
+        </div>
+      </div>
+      <div id="dropOverlay">Drop photos or videos to analyze</div>
+      <div id="toast"></div>
+
+      <!-- outfit / room picker modal -->
+      <div id="pickerModal">
+        <div class="card pickerCard">
+          <h2 id="pickerTitle">Pick an outfit</h2>
+          <input id="searchLooks" placeholder="Search by number, category or filename"><div id="pickerGrid"></div>
+          <div class="row">
+            <button class="actbtn" id="pickerRandom">🎲 Random unused</button>
+            <button class="actbtn primary" id="pickerClose">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="settingsModal">
+        <div class="card">
+          <h2>⚙ Settings</h2>
+          <label>AI provider</label>
+          <select id="setProvider">
+            <option value="freellm">FreeLLM API (local, no quota limits)</option>
+            <option value="gemini">Gemini API</option>
+          </select>
+          <div id="geminiFields">
+            <label>Gemini API key</label>
+            <input id="setGemini" type="password" placeholder="AIza...">
+            <div class="hint">Image and video requests send references to Google. API charges may apply.</div>
+          </div>
+          <div id="freellmFields">
+            <label>FreeLLM API key</label>
+            <input id="setFreellm" type="password" placeholder="freellmapi-...">
+            <label>FreeLLM server URL</label>
+            <input id="setFreellmUrl" type="text" placeholder="http://127.0.0.1:31415">
+            <div class="hint">Your local FreeLLM gateway. The "auto" model routes to the best available model (vision included when available).</div>
+          </div>
+          <label>Local ComfyUI URL</label><input id="localUrl" type="text"><label>Character — description (base prompt)</label>
+          <input id="setCharPrompt" type="text" placeholder="young woman, long dark hair, warm smile…">
+          <div class="hint">Seed: <b id="charSeed">—</b> · refs: <span id="charRefs">none</span></div>
+          <div class="row" style="justify-content:flex-start; margin-top:6px;">
+            <button class="actbtn" id="charFrontBtn">Full front…</button>
+            <button class="actbtn" id="charSideBtn">Side collage…</button>
+            <button class="actbtn" id="outfitFolderBtn">Outfits folder…</button>
+            <button class="actbtn" id="indexLooks">Index wardrobe</button><button class="actbtn" id="wfPickBtn">ComfyUI workflow…</button>
+            <button class="actbtn" id="comfyTestBtn">Start / test ComfyUI</button>
+            <button class="actbtn" id="uploaderLogin" title="Open Chrome to log in to Instagram, Facebook, Threads, X, Snapchat (saved for auto-posting)">Browser logins…</button>
+            <button class="actbtn" id="uploaderTest" title="Check the local pack without contacting any platform">🧪 Check pack</button>
+          </div>
+          <label style="margin-top:10px">Auto-post platforms</label>
+          <div class="row" style="justify-content:flex-start;gap:10px;margin-top:2px;font-size:11px;color:var(--muted);flex-wrap:wrap">
+            <label style="display:inline-flex;gap:4px;margin:0;color:var(--text)"><input type="checkbox" id="platIg"> Instagram</label>
+            <label style="display:inline-flex;gap:4px;margin:0;color:var(--text)"><input type="checkbox" id="platFb"> Facebook</label>
+            <label style="display:inline-flex;gap:4px;margin:0;color:var(--text)"><input type="checkbox" id="platTh"> Threads</label>
+            <label style="display:inline-flex;gap:4px;margin:0;color:var(--text)"><input type="checkbox" id="platX"> X</label>
+            <label style="display:inline-flex;gap:4px;margin:0;color:var(--text)"><input type="checkbox" id="platSnap"> Snapchat</label>
+          </div>
+          <label style="margin-top:10px">Affiliate link (shown on the CTA end card)</label>
+          <input id="setAffLink" type="text" placeholder="https://... (your product / store link)">
+          <label style="margin-top:10px">Voice — consistent character voice, 3 languages</label>
+          <select id="voiceProvider">
+            <option value="edge">edge-tts — FREE unlimited (recommended)</option>
+            <option value="elevenlabs">ElevenLabs — paid, premium quality</option>
+          </select>
+          <input id="setEleven" type="password" placeholder="ElevenLabs API key (only needed for ElevenLabs)">
+          <div class="row" style="justify-content:flex-start;gap:8px;margin-top:4px;font-size:11px;flex-wrap:wrap">
+            <input id="voiceEn" type="text" style="width:180px" placeholder="EN voice (default en-IN-Neerja)">
+            <input id="voiceHg" type="text" style="width:180px" placeholder="Hinglish voice (default hi-IN-Swara)">
+            <input id="voiceHn" type="text" style="width:180px" placeholder="Hindi voice (default hi-IN-Swara)">
+          </div>
+          <div class="hint">edge-tts is free and unlimited — defaults use Indian-English (Neerja) and Hindi (Swara) voices, great for Hinglish. Requires one install: pip install edge-tts. ElevenLabs needs a paid key. Generated audio is saved into Voice/&lt;language&gt; and doubles as reference audio for MiniMax H3.</div>
+          <label style="margin-top:10px">Daily auto-post (uses the latest Ready pack)</label>
+          <div class="row" style="justify-content:flex-start;gap:10px;margin-top:2px;align-items:center;font-size:11px;color:var(--text);flex-wrap:wrap">
+            <label style="display:inline-flex;gap:4px;margin:0;color:var(--text)"><input type="checkbox" id="autoPostOn"> Enabled</label>
+            <input id="autoPostTime" type="time" style="width:120px">
+            <span style="color:var(--muted)">once per day at this time</span>
+          </div>
+          <div class="row">
+            <button class="actbtn" id="setClose">Cancel</button>
+            <button class="actbtn primary" id="setSave">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
